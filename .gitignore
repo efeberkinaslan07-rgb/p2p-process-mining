@@ -1,0 +1,15 @@
+# Data is downloaded, never committed
+data/*
+!data/README.md
+
+# Secrets
+.env
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+.DS_Store
