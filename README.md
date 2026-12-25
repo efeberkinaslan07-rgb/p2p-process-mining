@@ -1,26 +1,58 @@
-# Purchase-to-Pay: Process Mining & AI Invoice Check
+# Purchase-to-pay: process mining and AI invoice check
 
-**Status: in progress.** Nothing below is finished until it is ticked.
+This project is in progress. A step is finished only when it is ticked below.
 
-Where does a company lose time between ordering goods and paying the invoice, and can part of that be automated?
-This project answers the first question with real event data, builds a solution for the second, and then measures the
-solution with the same process mining method.
+Where does a company lose time between ordering goods and paying the invoice, and can part of that work be automated?
+I use a real event log to find the delays, build an invoice check for one of the causes, and then measure that check
+with the same process mining method.
 
 ## Plan
 
-- [ ] 1. Load the event log into PostgreSQL, clean and analyse it with SQL and PM4Py
-- [ ] 2. Dashboard and recommendations
-- [ ] 3. Sample invoices and extraction with an LLM
-- [ ] 4. Rule-based check against the order, with a human for unclear cases (Camunda)
-- [ ] 5. Evaluation: seeded errors caught, and process mining on the system's own log
+- [x] 1. Load the event log into PostgreSQL, clean it and analyse it with SQL and PM4Py
+- [ ] 2. Build a dashboard and write recommendations
+- [ ] 3. Generate sample invoices and extract their fields with an LLM
+- [ ] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
+- [ ] 5. Count how many of the planted errors were caught, and run process mining on the system's own log
 
 ## Data
 
-- **Event log:** [BPI Challenge 2019](https://doi.org/10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1), purchase order
-  handling at a coatings and paints company in the Netherlands (real, anonymized).
-- **Invoices (step 3):** synthetic. The event log contains no invoice documents, so they will be generated from selected
-  orders, some with errors added on purpose.
+The event log is the [BPI Challenge 2019](https://doi.org/10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1) dataset:
+anonymized purchase orders from a coatings and paints company in the Netherlands. [data/README.md](data/README.md)
+explains how to download it.
 
-## Design rule
+The log contains no invoice documents. The invoices in step 3 will be synthetic, generated from selected orders, and
+some will contain errors I add on purpose.
 
-The LLM only reads invoices. Approving or rejecting is decided by code, and unclear cases go to a person.
+## Results so far
+
+![Process map from purchase order to payment](reports/process_map.svg)
+
+The map shows the steps that order items really take, found with PM4Py. The longest wait comes after the invoice is
+recorded. [reports/04_process_map.md](reports/04_process_map.md) explains how to read it.
+
+The analysis with SQL covers three questions, each with a short report:
+
+- [How long do payment blocks delay payment?](reports/01_payment_block.md)
+- [Where do price and quantity changes occur, and do changed orders take longer?](reports/02_order_changes.md)
+- [Why does it sometimes take long to record the invoice?](reports/03_invoice_entry.md)
+
+## Run the analysis
+
+Download the event log as described in [data/README.md](data/README.md). With PostgreSQL running (I use version 18):
+
+```bash
+python3 src/xes_to_csv.py
+createdb p2p
+psql -d p2p -f sql/00_load.sql -f sql/01_invoice_items.sql -f sql/02_payment_block.sql \
+  -f sql/03_order_changes.sql -f sql/04_invoice_entry.sql -f sql/05_excluded_items.sql \
+  -f sql/06_process_paths.sql
+```
+
+The process map is drawn with `uv run --no-project --with pm4py python src/process_map.py`.
+
+The question reports also give a command that runs the same queries in DuckDB, without a database server. Both give the same
+results.
+
+## Who decides
+
+The LLM only reads the invoices. Code approves or rejects them, and a person handles the unclear cases.
