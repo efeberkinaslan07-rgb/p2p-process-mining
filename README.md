@@ -9,7 +9,7 @@ with the same process mining method.
 ## Plan
 
 - [x] 1. Load the event log into PostgreSQL, clean it and analyse it with SQL and PM4Py
-- [ ] 2. Build a dashboard and write recommendations
+- [x] 2. Build a dashboard and write recommendations
 - [ ] 3. Generate sample invoices and extract their fields with an LLM
 - [ ] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
 - [ ] 5. Count how many of the planted errors were caught, and run process mining on the system's own log
@@ -25,6 +25,9 @@ some will contain errors I add on purpose.
 
 ## Results so far
 
+The [interactive dashboard on Tableau Public](https://public.tableau.com/app/profile/efe.berkin.aslan/viz/Purchase-to-paywheredoespaymentwait/Dashboard)
+shows how the delays shrink in a fair comparison, and which vendors have the most late blocks and late invoice entries.
+
 ![Process map from purchase order to payment](reports/process_map.svg)
 
 The map shows the steps that order items really take, found with PM4Py. The longest wait comes after the invoice is
@@ -36,6 +39,9 @@ The analysis with SQL covers three questions, each with a short report:
 - [Where do price and quantity changes occur, and do changed orders take longer?](reports/02_order_changes.md)
 - [Why does it sometimes take long to record the invoice?](reports/03_invoice_entry.md)
 
+[The recommendations](reports/05_recommendations.md) say what I would do first: warn when a payment block is about to
+become late. On past data this would have meant checking about 33 orders per week.
+
 ## Run the analysis
 
 Download the event log as described in [data/README.md](data/README.md). With PostgreSQL running (I use version 18):
@@ -45,8 +51,10 @@ python3 src/xes_to_csv.py
 createdb p2p
 psql -d p2p -f sql/00_load.sql -f sql/01_invoice_items.sql -f sql/02_payment_block.sql \
   -f sql/03_order_changes.sql -f sql/04_invoice_entry.sql -f sql/05_excluded_items.sql \
-  -f sql/06_process_paths.sql
+  -f sql/06_process_paths.sql -f sql/08_block_alert.sql
 ```
+
+The dashboard reads two CSV files. `mkdir -p data/dashboard && psql -d p2p -f sql/07_dashboard.sql` writes them.
 
 The process map is drawn with `uv run --no-project --with pm4py python src/process_map.py`.
 
