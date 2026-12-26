@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["vendor_name", "invoice_number", "invoice_date", "order_number", "iban", "currency", "lines", "net", "vat", "gross"],
+  "properties": {
+    "vendor_name": {"type": ["string", "null"], "description": "Company that sent the invoice"},
+    "invoice_number": {"type": ["string", "null"]},
+    "invoice_date": {"type": ["string", "null"], "description": "YYYY-MM-DD"},
+    "order_number": {"type": ["string", "null"], "description": "Purchase order number of the customer"},
+    "iban": {"type": ["string", "null"], "description": "Without spaces"},
+    "currency": {"type": ["string", "null"], "description": "Three-letter code"},
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["description", "quantity", "unit_price", "amount"],
+        "properties": {
+          "description": {"type": "string"},
+          "quantity": {"type": "integer", "description": "Without the unit"},
+          "unit_price": {"type": "string", "description": "Such as 1234.50"},
+          "amount": {"type": "string", "description": "Such as 1234.50"}
+        }
+      }
+    },
+    "net": {"type": ["string", "null"], "description": "Total before VAT, such as 1234.50"},
+    "vat": {"type": ["string", "null"], "description": "VAT amount, such as 1234.50"},
+    "gross": {"type": ["string", "null"], "description": "Total including VAT, such as 1234.50"}
+  }
+}
