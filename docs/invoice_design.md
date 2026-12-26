@@ -82,5 +82,7 @@ if any tool was used. Unlike the generated invoices, the results can differ a li
   daily work.
 - The PDFs are clean and contain real text. Scanned or handwritten invoices would be harder to read.
 - Product names on the invoice are the same as in the order. Real vendors often use their own names.
+- Item values in the event log are whole euros, so the line amounts of an unchanged item end in 00 cents. On 24 of the 30
+  invoices with a changed price or quantity, a line amount has other cents. The check must not use this hint.
 - With 10 invoices per kind, one missed error changes the result by 10 percentage points.
 - I choose the errors and also build the check, so it will do better here than on errors nobody planned for.

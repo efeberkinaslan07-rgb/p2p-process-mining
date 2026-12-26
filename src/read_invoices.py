@@ -6,7 +6,8 @@ The LLM runs through Codex, which uses the ChatGPT account that is signed in the
 conversation that starts from a picture of the page. Codex could normally open files too, so its tools are switched off
 as far as possible, and a result is rejected if any tool was used. To use another service, replace read_with_codex.
 
-Invoices that already have a result are skipped, so an interrupted run can simply be started again.
+Invoices that already have a result are skipped, so an interrupted run can simply be started again. Each result keeps a
+fingerprint of the PDF and the settings. If either has changed since, the program stops instead of mixing old and new.
 
 Needs pdftoppm (part of Poppler) and Codex. Run from the project root:
 python3 src/read_invoices.py                      all invoices
@@ -14,6 +15,7 @@ python3 src/read_invoices.py --only 001 017 042   some of them
 """
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -40,6 +42,12 @@ currency, IBAN without spaces. German invoices use a decimal comma and a point f
 # Everything that would let Codex do more than look at the picture and answer
 TOOLS_OFF = ["shell_tool", "unified_exec", "view_image", "apps", "plugins", "hooks", "multi_agent",
              "image_generation", "browser_use", "browser_use_external", "in_app_browser", "computer_use", "goals", "sleep_tool"]
+
+
+def fingerprint(pdf, model, effort):
+    """Changes when the invoice, the prompt, the schema or the model settings change."""
+    settings = "\n".join([PROMPT, SCHEMA.read_text(), model, effort])
+    return hashlib.sha256(pdf.read_bytes() + settings.encode()).hexdigest()
 
 
 def read_with_codex(picture, folder, model, effort):
@@ -76,7 +84,15 @@ def read_invoice(pdf, target, model, effort):
         start = time.monotonic()
         fields, usage = read_with_codex(folder / "page.png", folder, model, effort)
         seconds = round(time.monotonic() - start, 1)
-    result = {"file": pdf.name, "model": model, "effort": effort, "seconds": seconds, "usage": usage, "fields": fields}
+    result = {
+        "file": pdf.name,
+        "model": model,
+        "effort": effort,
+        "fingerprint": fingerprint(pdf, model, effort),
+        "seconds": seconds,
+        "usage": usage,
+        "fields": fields,
+    }
     target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     return seconds
 
@@ -94,7 +110,16 @@ def main():
     pdfs = sorted(PDFS.glob("invoice_*.pdf"))
     if arguments.only:
         pdfs = [PDFS / f"invoice_{number}.pdf" for number in arguments.only]
-    waiting = [pdf for pdf in pdfs if not (results / f"{pdf.stem}.json").exists()]
+    waiting, outdated = [], []
+    for pdf in pdfs:
+        target = results / f"{pdf.stem}.json"
+        if not target.exists():
+            waiting.append(pdf)
+        elif json.loads(target.read_text()).get("fingerprint") != fingerprint(pdf, arguments.model, arguments.effort):
+            outdated.append(pdf.stem)
+    if outdated:
+        sys.exit(f"{len(outdated)} results in {results} come from other invoices or settings, such as {outdated[0]}. "
+                 "Move that folder away to read everything again.")
     print(f"{len(pdfs) - len(waiting)} already read, {len(waiting)} to read")
 
     failed = 0

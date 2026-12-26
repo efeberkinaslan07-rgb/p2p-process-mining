@@ -51,7 +51,8 @@ An invoice that breaks one of the two rules can be read again or sent to a perso
 - The invoices are clean, computer-made pages in three layouts. Scans, stamps and unknown layouts would be harder.
 - I chose the two rules after seeing the mistakes. That they find all six here does not show that they find every
   serious mistake on new invoices.
-- Every invoice was read once, with one model. Another run could give slightly different mistakes.
+- Every invoice was read once, with one model. Another run gives slightly different mistakes: when I read invoice 001 again
+  in a test, its vendor name was misspelled, although it had been right the first time.
 - With so few mistakes, the differences between layouts can be chance.
 - I noticed the quantity problem while testing and left the first results as they were. Changing the settings after looking
   at the answers would have made the numbers look better than they are.

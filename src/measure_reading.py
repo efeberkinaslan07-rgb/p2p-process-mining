@@ -7,8 +7,10 @@ Run from the project root: python3 src/measure_reading.py
 import argparse
 import json
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
+
+from read_invoices import fingerprint
 
 FOLDER = Path("data/invoices")
 HEADER = ["vendor_name", "invoice_number", "invoice_date", "order_number", "iban", "currency", "net", "vat", "gross"]
@@ -33,10 +35,18 @@ def iban_is_valid(iban):
     return int("".join(str(int(character, 36)) for character in iban[4:] + iban[:4])) % 97 == 1
 
 
+def line_fits(line):
+    """Quantity times unit price is the amount. An amount that is not a number does not fit."""
+    try:
+        return line["quantity"] * Decimal(line["unit_price"]) == Decimal(line["amount"])
+    except InvalidOperation:
+        return False
+
+
 def looks_wrong(fields):
     """Can the reading error be noticed without knowing the answer?"""
     reasons = []
-    if any(line["quantity"] * Decimal(line["unit_price"]) != Decimal(line["amount"]) for line in fields["lines"]):
+    if not all(line_fits(line) for line in fields["lines"]):
         reasons.append("quantity x unit price is not the amount")
     if not iban_is_valid(fields["iban"]):
         reasons.append("IBAN check digits do not fit")
@@ -59,7 +69,10 @@ def main():
     errors, flagged = [], []
     for answer in json.loads((FOLDER / "answers" / "answers.json").read_text()):
         path = FOLDER / "read" / model / answer["file"].replace(".pdf", ".json")
-        fields = json.loads(path.read_text())["fields"]
+        result = json.loads(path.read_text())
+        if result.get("fingerprint") != fingerprint(FOLDER / "pdf" / answer["file"], result["model"], result["effort"]):
+            raise SystemExit(f"{path} comes from another invoice or other settings. Read the invoices again.")
+        fields = result["fields"]
         pairs = compare(fields, answer["fields"])
         wrong = [(name, read, correct) for name, read, correct in pairs if read != correct]
         for name, read, correct in pairs:
