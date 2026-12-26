@@ -10,7 +10,7 @@ with the same process mining method.
 
 - [x] 1. Load the event log into PostgreSQL, clean it and analyse it with SQL and PM4Py
 - [x] 2. Build a dashboard and write recommendations
-- [ ] 3. Generate sample invoices and extract their fields with an LLM
+- [x] 3. Generate sample invoices and extract their fields with an LLM
 - [ ] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
 - [ ] 5. Count how many of the planted errors were caught, and run process mining on the system's own log
 
@@ -20,8 +20,8 @@ The event log is the [BPI Challenge 2019](https://doi.org/10.4121/uuid:d06aff4b-
 anonymized purchase orders from a coatings and paints company in the Netherlands. [data/README.md](data/README.md)
 explains how to download it.
 
-The log contains no invoice documents. The invoices in step 3 will be synthetic, generated from selected orders, and
-some will contain errors I add on purpose.
+The log contains no invoice documents. The invoices in step 3 are synthetic, generated from selected orders, and
+some contain errors I added on purpose. [docs/invoice_design.md](docs/invoice_design.md) describes them.
 
 ## Results so far
 
@@ -42,6 +42,9 @@ The analysis with SQL covers three questions, each with a short report:
 [The recommendations](reports/05_recommendations.md) say what I would do first: warn when a payment block is about to
 become late. On past data this would have meant checking about 33 orders per week.
 
+[An LLM read 130 synthetic invoices](reports/06_invoice_reading.md): every field was right on 109 of them, and six had a wrong
+quantity or bank account.
+
 ## Run the analysis
 
 Download the event log as described in [data/README.md](data/README.md). With PostgreSQL running (I use version 18):
@@ -55,6 +58,16 @@ psql -d p2p -f sql/00_load.sql -f sql/01_invoice_items.sql -f sql/02_payment_blo
 ```
 
 The dashboard reads two CSV files. `mkdir -p data/dashboard && psql -d p2p -f sql/07_dashboard.sql` writes them.
+
+The synthetic invoices take two commands:
+
+```bash
+mkdir -p data/invoices && psql -d p2p -f sql/09_invoice_orders.sql
+uv run --no-project --with reportlab==4.4.4 python src/make_invoices.py
+```
+
+`python3 src/read_invoices.py` lets an LLM read them. It needs Poppler and Codex, signed in with a ChatGPT account.
+`python3 src/measure_reading.py` compares the results with the answers.
 
 The process map is drawn with `uv run --no-project --with pm4py python src/process_map.py`.
 
