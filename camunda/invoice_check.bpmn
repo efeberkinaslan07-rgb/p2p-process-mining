@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="invoice_check_definitions" targetNamespace="http://bpmn.io/schema/bpmn" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <bpmn:process id="invoice_check" name="Invoice check" isExecutable="true">
+    <bpmn:startEvent id="invoice_received" name="Invoice received">
+      <bpmn:outgoing>to_read</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="read_invoice" name="Read invoice with LLM">
+      <bpmn:extensionElements><zeebe:taskDefinition type="read-invoice" retries="3" /></bpmn:extensionElements>
+      <bpmn:incoming>to_read</bpmn:incoming>
+      <bpmn:outgoing>to_check</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="check_invoice" name="Check against order">
+      <bpmn:extensionElements><zeebe:taskDefinition type="check-invoice" retries="3" /></bpmn:extensionElements>
+      <bpmn:incoming>to_check</bpmn:incoming>
+      <bpmn:outgoing>to_unclear</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="unclear" name="Unclear?" default="is_clear">
+      <bpmn:incoming>to_unclear</bpmn:incoming>
+      <bpmn:outgoing>is_unclear</bpmn:outgoing>
+      <bpmn:outgoing>is_clear</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="review_invoice" name="Review invoice">
+      <bpmn:extensionElements><zeebe:userTask /><zeebe:formDefinition formId="invoice_review" /><zeebe:assignmentDefinition assignee="demo" /></bpmn:extensionElements>
+      <bpmn:incoming>is_unclear</bpmn:incoming>
+      <bpmn:outgoing>reviewed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="decided">
+      <bpmn:incoming>is_clear</bpmn:incoming>
+      <bpmn:incoming>reviewed</bpmn:incoming>
+      <bpmn:outgoing>to_record</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="record_decision" name="Record decision">
+      <bpmn:extensionElements><zeebe:taskDefinition type="record-decision" retries="3" /></bpmn:extensionElements>
+      <bpmn:incoming>to_record</bpmn:incoming>
+      <bpmn:outgoing>to_approved</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="approved" name="Approved?" default="is_rejected">
+      <bpmn:incoming>to_approved</bpmn:incoming>
+      <bpmn:outgoing>is_approved</bpmn:outgoing>
+      <bpmn:outgoing>is_rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="invoice_approved" name="Invoice approved">
+      <bpmn:incoming>is_approved</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="invoice_rejected" name="Invoice rejected">
+      <bpmn:incoming>is_rejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="to_read" sourceRef="invoice_received" targetRef="read_invoice" />
+    <bpmn:sequenceFlow id="to_check" sourceRef="read_invoice" targetRef="check_invoice" />
+    <bpmn:sequenceFlow id="to_unclear" sourceRef="check_invoice" targetRef="unclear" />
+    <bpmn:sequenceFlow id="is_unclear" name="Yes" sourceRef="unclear" targetRef="review_invoice">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=check_decision = "review"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="is_clear" name="No" sourceRef="unclear" targetRef="decided" />
+    <bpmn:sequenceFlow id="reviewed" sourceRef="review_invoice" targetRef="decided" />
+    <bpmn:sequenceFlow id="to_record" sourceRef="decided" targetRef="record_decision" />
+    <bpmn:sequenceFlow id="to_approved" sourceRef="record_decision" targetRef="approved" />
+    <bpmn:sequenceFlow id="is_approved" name="Yes" sourceRef="approved" targetRef="invoice_approved">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=decision = "approve"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="is_rejected" name="No" sourceRef="approved" targetRef="invoice_rejected" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="invoice_check">
+      <bpmndi:BPMNShape id="invoice_received_shape" bpmnElement="invoice_received">
+        <dc:Bounds x="160" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="133" y="144" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="read_invoice_shape" bpmnElement="read_invoice">
+        <dc:Bounds x="250" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="check_invoice_shape" bpmnElement="check_invoice">
+        <dc:Bounds x="400" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="unclear_shape" bpmnElement="unclear" isMarkerVisible="true">
+        <dc:Bounds x="555" y="95" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="535" y="73" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="review_invoice_shape" bpmnElement="review_invoice">
+        <dc:Bounds x="650" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decided_shape" bpmnElement="decided" isMarkerVisible="true">
+        <dc:Bounds x="795" y="95" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="record_decision_shape" bpmnElement="record_decision">
+        <dc:Bounds x="900" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approved_shape" bpmnElement="approved" isMarkerVisible="true">
+        <dc:Bounds x="1055" y="95" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1035" y="73" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="invoice_approved_shape" bpmnElement="invoice_approved">
+        <dc:Bounds x="1172" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1145" y="144" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="invoice_rejected_shape" bpmnElement="invoice_rejected">
+        <dc:Bounds x="1172" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1145" y="264" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="to_read_edge" bpmnElement="to_read">
+        <di:waypoint x="196" y="120" />
+        <di:waypoint x="250" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="to_check_edge" bpmnElement="to_check">
+        <di:waypoint x="350" y="120" />
+        <di:waypoint x="400" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="to_unclear_edge" bpmnElement="to_unclear">
+        <di:waypoint x="500" y="120" />
+        <di:waypoint x="555" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="is_unclear_edge" bpmnElement="is_unclear">
+        <di:waypoint x="580" y="145" />
+        <di:waypoint x="580" y="240" />
+        <di:waypoint x="650" y="240" />
+        <bpmndi:BPMNLabel><dc:Bounds x="588" y="157" width="20" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="is_clear_edge" bpmnElement="is_clear">
+        <di:waypoint x="605" y="120" />
+        <di:waypoint x="795" y="120" />
+        <bpmndi:BPMNLabel><dc:Bounds x="617" y="102" width="20" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="reviewed_edge" bpmnElement="reviewed">
+        <di:waypoint x="750" y="240" />
+        <di:waypoint x="820" y="240" />
+        <di:waypoint x="820" y="145" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="to_record_edge" bpmnElement="to_record">
+        <di:waypoint x="845" y="120" />
+        <di:waypoint x="900" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="to_approved_edge" bpmnElement="to_approved">
+        <di:waypoint x="1000" y="120" />
+        <di:waypoint x="1055" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="is_approved_edge" bpmnElement="is_approved">
+        <di:waypoint x="1105" y="120" />
+        <di:waypoint x="1172" y="120" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1117" y="102" width="20" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="is_rejected_edge" bpmnElement="is_rejected">
+        <di:waypoint x="1080" y="145" />
+        <di:waypoint x="1080" y="240" />
+        <di:waypoint x="1172" y="240" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1088" y="157" width="20" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

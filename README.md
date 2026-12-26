@@ -68,7 +68,8 @@ uv run --no-project --with reportlab==4.4.4 python src/make_invoices.py
 
 `python3 src/read_invoices.py` lets an LLM read them. It needs Poppler and Codex, signed in with a ChatGPT account.
 `python3 src/measure_reading.py` compares the results with the answers. `python3 src/check_invoices.py` checks what was read
-against the orders.
+against the orders. [docs/invoice_process.md](docs/invoice_process.md) explains how to run the same check as a process in
+Camunda, where a person decides about the unclear invoices.
 
 The process map is drawn with `uv run --no-project --with pm4py python src/process_map.py`.
 
