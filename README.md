@@ -67,7 +67,8 @@ uv run --no-project --with reportlab==4.4.4 python src/make_invoices.py
 ```
 
 `python3 src/read_invoices.py` lets an LLM read them. It needs Poppler and Codex, signed in with a ChatGPT account.
-`python3 src/measure_reading.py` compares the results with the answers.
+`python3 src/measure_reading.py` compares the results with the answers. `python3 src/check_invoices.py` checks what was read
+against the orders.
 
 The process map is drawn with `uv run --no-project --with pm4py python src/process_map.py`.
 
@@ -77,3 +78,4 @@ results.
 ## Who decides
 
 The LLM only reads the invoices. Code approves or rejects them, and a person handles the unclear cases.
+[docs/check_rules.md](docs/check_rules.md) lists the rules.
