@@ -20,7 +20,7 @@ from pathlib import Path
 
 from camunda_orchestration_sdk import CamundaAsyncClient, WorkerConfig
 
-from check_invoices import REVIEW, amount, check, load_company, plain
+from check_invoices import REVIEW, amount, check, load_company, load_settings, plain
 from invoice_register import check_and_store, store_decision
 from read_invoices import PDFS, RESULTS, load_fields, read_invoice
 
@@ -77,8 +77,8 @@ async def read_step(job):
 async def check_step(job):
     variables = job.variables.to_dict()
     file, fields = variables["file"], variables["fields"]
-    company = load_company()
-    result = check_and_store(file, str(job.process_instance_key), fields, lambda earlier: check(fields, company, earlier))
+    company, settings = load_company(), load_settings()
+    result = check_and_store(file, str(job.process_instance_key), fields, lambda earlier: check(fields, company, earlier, settings))
     print(f"{file}: {result.decision} {', '.join(rule for rule, _ in result.reasons)}", flush=True)
     return {
         "check_decision": result.decision,

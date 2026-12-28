@@ -1,6 +1,6 @@
 """Compare the fields the LLM read with the correct answers.
 
-This is the only program that opens the answers. It prints the tables for reports/06_invoice_reading.md.
+Only this program and measure_check.py open the answers. It prints the tables for reports/06_invoice_reading.md.
 Run from the project root: python3 src/measure_reading.py
 """
 

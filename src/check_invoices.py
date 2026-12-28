@@ -1,6 +1,6 @@
 """Check the fields the LLM read against the order and decide: approve, review or reject.
 
-docs/check_rules.md explains the rules. No LLM is involved here, and the answers are never opened.
+docs/check_rules.md explains the rules, settings/default.toml has the limits. No LLM is involved here, and the answers are never opened.
 
 check() decides about one invoice and is what the Camunda process will call. Run as a program, this file checks all
 invoices in the order in which they arrived and prints the decisions. From the project root:
@@ -10,6 +10,7 @@ python3 src/check_invoices.py
 import argparse
 import csv
 import re
+import tomllib
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
@@ -21,15 +22,21 @@ from read_invoices import PDFS, load_fields
 
 COMPANY = Path("data/invoices/company")
 
-PRICE_LIMIT = Decimal("0.02")  # a unit price may differ from the order by up to 2%
-VAT_RATE = Decimal("0.21")
-CENT = Decimal("0.01")  # VAT may be rounded up or down
-NAME_LIMIT = 0.8  # how similar a vendor name must be to the stored one, from 0 to 1
+SETTINGS = Path("settings/default.toml")
 
 APPROVE, REVIEW, REJECT = "approve", "review", "reject"
 
-# A reason that is not listed here sends the invoice to a person.
-REJECTING = {"wrong_total", "exact_duplicate"}
+
+@dataclass(frozen=True)
+class Settings:
+    """What a company can choose. The settings file explains each value."""
+
+    currency: str
+    vat_rate: Decimal
+    vat_rounding: Decimal
+    price_limit: Decimal
+    name_similarity: Decimal
+    rejecting_rules: frozenset  # every other rule sends the invoice to a person
 
 
 @dataclass
@@ -46,6 +53,13 @@ class Result:
     reasons: list = field(default_factory=list)  # (rule, explanation)
     order: str | None = None  # the order the invoice was compared with
     vendor: str | None = None
+
+
+def load_settings(path=SETTINGS):
+    """Stops if a setting is missing or unknown, so that a typing error in a name is noticed."""
+    with open(path, "rb") as file:
+        values = tomllib.load(file, parse_float=Decimal)
+    return Settings(**{**values, "rejecting_rules": frozenset(values["rejecting_rules"])})
 
 
 def load_company():
@@ -93,24 +107,24 @@ def plain(text):
     return " ".join((text or "").casefold().split())
 
 
-def closest_vendor(name, vendors):
+def closest_vendor(name, vendors, settings):
     """The vendor whose name is most similar, or None if no name is similar enough."""
     if not name:
         return None
     likeness = {vendor: SequenceMatcher(None, plain(name), plain(row["name"]), autojunk=False).ratio() for vendor, row in vendors.items()}
     best = max(likeness, key=likeness.get)
-    return best if likeness[best] >= NAME_LIMIT else None
+    return best if likeness[best] >= settings.name_similarity else None
 
 
-def suggest_order(fields, company):
+def suggest_order(fields, company, settings):
     """Without a usable order number: find the vendor by bank account or name. Only a vendor with one order gives a hint."""
     vendor = next((vendor for vendor, row in company.vendors.items() if row["iban"] == fields["iban"]), None)
-    vendor = vendor or closest_vendor(fields["vendor_name"], company.vendors)
+    vendor = vendor or closest_vendor(fields["vendor_name"], company.vendors, settings)
     orders = [order for order, items in company.orders.items() if items[0]["vendor"] == vendor]
     return vendor, orders[0] if len(orders) == 1 else None
 
 
-def check_reading(fields):
+def check_reading(fields, settings):
     """Is everything there, and do the numbers on the invoice fit together?"""
     for name in ("vendor_name", "invoice_number", "iban"):
         if not fields[name]:
@@ -119,8 +133,8 @@ def check_reading(fields):
         yield "missing_field", "invoice_date is missing or not a date"
     if not fields["lines"]:
         yield "missing_field", "the invoice has no lines"
-    if fields["currency"] != "EUR":
-        yield "currency", f"the currency is {fields['currency']}, orders are in EUR"
+    if fields["currency"] != settings.currency:
+        yield "currency", f"the currency is {fields['currency']}, orders are in {settings.currency}"
     for number, line in enumerate(fields["lines"], start=1):
         if not line_fits(line):
             yield "line_amount", f"line {number}: {line['quantity']} x {line['unit_price']} is not {line['amount']}"
@@ -133,22 +147,22 @@ def check_reading(fields):
         return
     if net + vat != gross:
         yield "vat_or_gross", f"{net} + {vat} is not {gross}"
-    if abs(vat - net * VAT_RATE) > CENT:
-        yield "vat_or_gross", f"{vat} is not 21% of {net}"
+    if abs(vat - net * settings.vat_rate) > settings.vat_rounding:
+        yield "vat_or_gross", f"{vat} is not {settings.vat_rate:.0%} of {net}"
     amounts = [amount(line["amount"]) for line in fields["lines"]]
     if amounts and None not in amounts and sum(amounts) != net:
         yield "wrong_total", f"the lines add up to {sum(amounts)}, the invoice says {net}"
 
 
-def check_vendor(fields, vendor, company):
+def check_vendor(fields, vendor, company, settings):
     stored = company.vendors[vendor]
-    if fields["vendor_name"] and closest_vendor(fields["vendor_name"], company.vendors) != vendor:
+    if fields["vendor_name"] and closest_vendor(fields["vendor_name"], company.vendors, settings) != vendor:
         yield "vendor_name", f"the order belongs to {stored['name']}, the invoice comes from {fields['vendor_name']}"
     if iban_is_valid(fields["iban"]) and fields["iban"] != stored["iban"]:
         yield "bank_account", f"{fields['iban']} is not the stored account {stored['iban']}"
 
 
-def check_items(fields, items):
+def check_items(fields, items, settings):
     """Compare quantities and prices with the order. Lines are matched by product name."""
     ordered = {plain(item["description"]): item for item in items}
     billed = Counter()
@@ -165,7 +179,7 @@ def check_items(fields, items):
             unclear.add(name)
             continue
         price = amount(line["unit_price"])
-        if abs(price - item["unit_price"]) > item["unit_price"] * PRICE_LIMIT:
+        if abs(price - item["unit_price"]) > item["unit_price"] * settings.price_limit:
             change = 100 * (price / item["unit_price"] - 1)
             yield "price", f"line {number}: unit price {price}, ordered at {item['unit_price']} ({change:+.1f}%)"
     for name, item in ordered.items():
@@ -196,29 +210,29 @@ def check_duplicate(fields, vendor, order, earlier):
             yield "order_invoiced", f"order {order} was already invoiced with {other['file']}"
 
 
-def check(fields, company, earlier):
+def check(fields, company, earlier, settings):
     """Decide about one invoice. earlier: the entries register() made for previous invoices that were not rejected."""
     result = Result()
-    result.reasons += check_reading(fields)
+    result.reasons += check_reading(fields, settings)
     if fields["order_number"] in company.orders:
         result.order = fields["order_number"]
         result.vendor = company.orders[result.order][0]["vendor"]
     else:
-        result.vendor, result.order = suggest_order(fields, company)
+        result.vendor, result.order = suggest_order(fields, company, settings)
         hint = f"probably {result.order}" if result.order else "no suggestion"
         if fields["order_number"]:
             result.reasons.append(("unknown_order", f"order {fields['order_number']} does not exist, {hint}"))
         else:
             result.reasons.append(("no_order_number", f"the order number is missing, {hint}"))
     if result.vendor:
-        result.reasons += check_vendor(fields, result.vendor, company)
+        result.reasons += check_vendor(fields, result.vendor, company, settings)
     if result.order:
-        result.reasons += check_items(fields, company.orders[result.order])
+        result.reasons += check_items(fields, company.orders[result.order], settings)
     result.reasons += check_duplicate(fields, result.vendor, result.order, earlier)
 
     if result.reasons:
         # Reject only if nothing else is open. Otherwise the invoice may just have been misread.
-        certain = all(rule in REJECTING for rule, _ in result.reasons)
+        certain = all(rule in settings.rejecting_rules for rule, _ in result.reasons)
         result.decision = REJECT if certain else REVIEW
     return result
 
@@ -234,11 +248,11 @@ def main():
     parser.add_argument("--model", default="gpt-6-luna")
     model = parser.parse_args().model
 
-    company = load_company()
+    company, settings = load_company(), load_settings()
     earlier, decisions, rules = [], Counter(), Counter()
     for pdf in sorted(PDFS.glob("invoice_*.pdf")):
         fields = load_fields(pdf, model)
-        result = check(fields, company, earlier)
+        result = check(fields, company, earlier, settings)
         # Invoices waiting for a person stay in the comparison, so a copy that arrives meanwhile is noticed.
         if result.decision != REJECT:
             earlier.append(register(pdf.name, fields, result))

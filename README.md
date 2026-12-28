@@ -1,7 +1,5 @@
 # Purchase-to-pay: process mining and AI invoice check
 
-This project is in progress. A step is finished only when it is ticked below.
-
 Where does a company lose time between ordering goods and paying the invoice, and can part of that work be automated?
 I use a real event log to find the delays, build an invoice check for one of the causes, and then measure that check
 with the same process mining method.
@@ -12,7 +10,7 @@ with the same process mining method.
 - [x] 2. Build a dashboard and write recommendations
 - [x] 3. Generate sample invoices and extract their fields with an LLM
 - [x] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
-- [ ] 5. Count how many of the planted errors were caught, and run process mining on the system's own log
+- [x] 5. Count how many of the planted errors were caught, and run process mining on the system's own log
 
 ## Data
 
@@ -23,7 +21,7 @@ explains how to download it.
 The log contains no invoice documents. The invoices in step 3 are synthetic, generated from selected orders, and
 some contain errors I added on purpose. [docs/invoice_design.md](docs/invoice_design.md) describes them.
 
-## Results so far
+## Results
 
 The [interactive dashboard on Tableau Public](https://public.tableau.com/app/profile/efe.berkin.aslan/viz/Purchase-to-paywheredoespaymentwait/Dashboard)
 shows how the delays shrink in a fair comparison, and which vendors have the most late blocks and late invoice entries.
@@ -45,8 +43,14 @@ become late. On past data this would have meant checking about 33 orders per wee
 [An LLM read 130 synthetic invoices](reports/06_invoice_reading.md): every field was right on 109 of them, and six had a wrong
 quantity or bank account.
 
-[The rules](docs/check_rules.md) then approved 65 of them, rejected 15 and sent 50 to a person. Step 5 will show how many of
-these decisions were right.
+[The rules](docs/check_rules.md) then approved 65 of them, rejected 15 and sent 50 to a person. [They stopped
+all 60 planted errors](reports/07_invoice_check.md) and, because of reading mistakes, 5 of the 70 invoices that were fine. I knew
+the errors when I wrote the rules, so this shows that the check works as designed, not how it would do in a real company.
+
+[Process mining on the check itself](reports/08_check_process.md) shows that 80 invoices needed no person. Of the 50 that
+did, 15 were fine to pay, and the report names two changes that might avoid those 15 reviews.
+
+![The way of an invoice through the check](reports/check_process_map.svg)
 
 ## Run the analysis
 
@@ -72,7 +76,9 @@ uv run --no-project --with reportlab==4.4.4 python src/make_invoices.py
 `python3 src/read_invoices.py` lets an LLM read them. It needs Poppler and Codex, signed in with a ChatGPT account.
 `python3 src/measure_reading.py` compares the results with the answers. `python3 src/check_invoices.py` checks what was read
 against the orders. [docs/invoice_process.md](docs/invoice_process.md) explains how to run the same check as a process in
-Camunda, where a person decides about the unclear invoices.
+Camunda, where a person decides about the unclear invoices. After that, `python3 src/measure_check.py` compares the
+decisions with the planted errors, and [reports/08_check_process.md](reports/08_check_process.md) has the commands for the
+process map.
 
 The process map is drawn with `uv run --no-project --with pm4py python src/process_map.py`.
 
