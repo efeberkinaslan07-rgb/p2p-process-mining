@@ -11,7 +11,7 @@ with the same process mining method.
 - [x] 1. Load the event log into PostgreSQL, clean it and analyse it with SQL and PM4Py
 - [x] 2. Build a dashboard and write recommendations
 - [x] 3. Generate sample invoices and extract their fields with an LLM
-- [ ] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
+- [x] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
 - [ ] 5. Count how many of the planted errors were caught, and run process mining on the system's own log
 
 ## Data
@@ -45,6 +45,9 @@ become late. On past data this would have meant checking about 33 orders per wee
 [An LLM read 130 synthetic invoices](reports/06_invoice_reading.md): every field was right on 109 of them, and six had a wrong
 quantity or bank account.
 
+[The rules](docs/check_rules.md) then approved 65 of them, rejected 15 and sent 50 to a person. Step 5 will show how many of
+these decisions were right.
+
 ## Run the analysis
 
 Download the event log as described in [data/README.md](data/README.md). With PostgreSQL running (I use version 18):
@@ -67,7 +70,9 @@ uv run --no-project --with reportlab==4.4.4 python src/make_invoices.py
 ```
 
 `python3 src/read_invoices.py` lets an LLM read them. It needs Poppler and Codex, signed in with a ChatGPT account.
-`python3 src/measure_reading.py` compares the results with the answers.
+`python3 src/measure_reading.py` compares the results with the answers. `python3 src/check_invoices.py` checks what was read
+against the orders. [docs/invoice_process.md](docs/invoice_process.md) explains how to run the same check as a process in
+Camunda, where a person decides about the unclear invoices.
 
 The process map is drawn with `uv run --no-project --with pm4py python src/process_map.py`.
 
@@ -77,3 +82,4 @@ results.
 ## Who decides
 
 The LLM only reads the invoices. Code approves or rejects them, and a person handles the unclear cases.
+[docs/check_rules.md](docs/check_rules.md) lists the rules.

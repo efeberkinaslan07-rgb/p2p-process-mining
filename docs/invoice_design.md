@@ -50,7 +50,8 @@ There are 130 invoices, and each has one error at most.
 | Bank account | 10 | Not the account stored for this vendor | Yes |
 | Duplicate | 10 | A correct order is invoiced again: 5 times with the same invoice number, 5 times with a new one | Yes |
 
-"Stop" means that the invoice is rejected or sent to a person. Which of the two applies is decided in step 4.
+"Stop" means that the invoice is rejected or sent to a person. [The rules](check_rules.md) say
+which of the two applies.
 
 ## Files
 

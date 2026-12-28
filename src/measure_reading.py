@@ -7,10 +7,10 @@ Run from the project root: python3 src/measure_reading.py
 import argparse
 import json
 from collections import defaultdict
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from read_invoices import fingerprint
+from check_invoices import iban_is_valid, line_fits
+from read_invoices import load_fields
 
 FOLDER = Path("data/invoices")
 HEADER = ["vendor_name", "invoice_number", "invoice_date", "order_number", "iban", "currency", "net", "vat", "gross"]
@@ -25,22 +25,6 @@ def compare(read, correct):
         correct_line = correct["lines"][number] if number < len(correct["lines"]) else {}
         pairs += [(name, read_line.get(name), correct_line.get(name)) for name in LINE]
     return pairs
-
-
-def iban_is_valid(iban):
-    """The check digits of an IBAN reveal most typing and reading errors."""
-    iban = iban or ""
-    if not iban.isascii() or not iban.isalnum() or len(iban) < 5:
-        return False
-    return int("".join(str(int(character, 36)) for character in iban[4:] + iban[:4])) % 97 == 1
-
-
-def line_fits(line):
-    """Quantity times unit price is the amount. An amount that is not a number does not fit."""
-    try:
-        return line["quantity"] * Decimal(line["unit_price"]) == Decimal(line["amount"])
-    except InvalidOperation:
-        return False
 
 
 def looks_wrong(fields):
@@ -68,11 +52,7 @@ def main():
     invoices = defaultdict(lambda: [0, 0])
     errors, flagged = [], []
     for answer in json.loads((FOLDER / "answers" / "answers.json").read_text()):
-        path = FOLDER / "read" / model / answer["file"].replace(".pdf", ".json")
-        result = json.loads(path.read_text())
-        if result.get("fingerprint") != fingerprint(FOLDER / "pdf" / answer["file"], result["model"], result["effort"]):
-            raise SystemExit(f"{path} comes from another invoice or other settings. Read the invoices again.")
-        fields = result["fields"]
+        fields = load_fields(FOLDER / "pdf" / answer["file"], model)
         pairs = compare(fields, answer["fields"])
         wrong = [(name, read, correct) for name, read, correct in pairs if read != correct]
         for name, read, correct in pairs:

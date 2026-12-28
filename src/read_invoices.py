@@ -97,6 +97,15 @@ def read_invoice(pdf, target, model, effort):
     return seconds
 
 
+def load_fields(pdf, model):
+    """The fields that were read from an invoice. Stops if they come from another PDF or other settings."""
+    path = RESULTS / model / f"{pdf.stem}.json"
+    result = json.loads(path.read_text())
+    if result.get("fingerprint") != fingerprint(pdf, result["model"], result["effort"]):
+        sys.exit(f"{path} comes from another invoice or other settings. Read the invoices again.")
+    return result["fields"]
+
+
 def main():
     parser = argparse.ArgumentParser(description="Read the invoice PDFs with an LLM.")
     parser.add_argument("--only", nargs="+", metavar="NUMBER", help="invoice numbers such as 001")

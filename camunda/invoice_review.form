@@ -1,0 +1,92 @@
+{
+  "type": "default",
+  "id": "invoice_review",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 18,
+  "components": [
+    {
+      "type": "text",
+      "id": "title",
+      "text": "# Review {{file}}\n\nThe check could not decide about this invoice because:\n\n{{#loop reasons}}\n- {{this}}\n{{/loop}}"
+    },
+    {
+      "type": "table",
+      "id": "facts",
+      "label": "Invoice and company records",
+      "dataSource": "=facts",
+      "rowCount": 10,
+      "columns": [
+        {
+          "key": "field",
+          "label": "Field"
+        },
+        {
+          "key": "invoice",
+          "label": "On the invoice"
+        },
+        {
+          "key": "company",
+          "label": "In our records"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": "lines",
+      "label": "Lines (quantity x unit price)",
+      "dataSource": "=lines",
+      "rowCount": 10,
+      "columns": [
+        {
+          "key": "item",
+          "label": "Item"
+        },
+        {
+          "key": "invoiced",
+          "label": "Invoiced"
+        },
+        {
+          "key": "amount",
+          "label": "Amount"
+        },
+        {
+          "key": "ordered",
+          "label": "Ordered"
+        }
+      ]
+    },
+    {
+      "type": "documentPreview",
+      "id": "pdf",
+      "label": "Invoice",
+      "dataSource": "=invoice_pdf",
+      "maxHeight": 700
+    },
+    {
+      "type": "radio",
+      "id": "decision_field",
+      "key": "person_decision",
+      "label": "Your decision",
+      "values": [
+        {
+          "label": "Approve",
+          "value": "approve"
+        },
+        {
+          "label": "Reject",
+          "value": "reject"
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "type": "textarea",
+      "id": "comment_field",
+      "key": "comment",
+      "label": "Comment (optional)"
+    }
+  ]
+}
