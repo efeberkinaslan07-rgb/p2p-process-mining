@@ -1,91 +1,89 @@
 # Purchase-to-pay: process mining and AI invoice check
 
-Where does a company lose time between ordering goods and paying the invoice, and can part of that work be automated?
-I use a real event log to find the delays, build an invoice check for one of the causes, and then measure that check
-with the same process mining method.
+Where does a company lose time between ordering goods and paying the invoice, and can part of that work be automated? I
+analysed a real event log with SQL and process mining, then built and measured an invoice check.
 
-## Plan
+- Most payment blocks are harmless. In a log with 251,734 order items, about one in eight blocks is still there when the
+  vendor is usually paid. Those items are paid a median of 28 days later than usual.
+- A warning could find them early. Seven days ahead, it would have meant about 33 orders to check per week. Three out of
+  four warnings would have been justified.
+- The invoice check stopped all 60 errors I had planted in 130 synthetic invoices, and 5 of the 70 invoices that were
+  fine. 80 invoices needed no person.
 
-- [x] 1. Load the event log into PostgreSQL, clean it and analyse it with SQL and PM4Py
-- [x] 2. Build a dashboard and write recommendations
-- [x] 3. Generate sample invoices and extract their fields with an LLM
-- [x] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
-- [x] 5. Count how many of the planted errors were caught, and run process mining on the system's own log
+## Tools and languages
 
-## Data
+| Area | Used for this project |
+|---|---|
+| SQL | PostgreSQL 18, also run in DuckDB: joins, CTEs, window functions, medians |
+| Python | pandas, standard library, unit tests |
+| Process mining | PM4Py: process maps, paths, comparison with the process model |
+| Business intelligence | Tableau Public |
+| Process automation | Camunda 8 with a BPMN process, a form and Python workers |
+| AI | GPT-6 Luna reads invoice PDFs into structured JSON |
+| Other | Git and GitHub, SQLite, SVG |
 
-The event log is the [BPI Challenge 2019](https://doi.org/10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1) dataset:
-anonymized purchase orders from a coatings and paints company in the Netherlands. [data/README.md](data/README.md)
-explains how to download it.
+## The analysis
 
-The log contains no invoice documents. The invoices in step 3 are synthetic, generated from selected orders, and
-some contain errors I added on purpose. [docs/invoice_design.md](docs/invoice_design.md) describes them.
-
-## Results
+[![Tableau dashboard: where does payment wait?](reports/dashboard.png)](https://public.tableau.com/app/profile/efe.berkin.aslan/viz/Purchase-to-paywheredoespaymentwait/Dashboard)
 
 The [interactive dashboard on Tableau Public](https://public.tableau.com/app/profile/efe.berkin.aslan/viz/Purchase-to-paywheredoespaymentwait/Dashboard)
-shows how the delays shrink in a fair comparison, and which vendors have the most late blocks and late invoice entries.
+shows why a fair comparison matters. Blocked items are paid 15 days later than others, but inside the same vendor the gap is
+only about 3 days.
 
-![Process map from purchase order to payment](reports/process_map.svg)
-
-The map shows the steps that order items really take, found with PM4Py. The longest wait comes after the invoice is
-recorded. [reports/04_process_map.md](reports/04_process_map.md) explains how to read it.
-
-The analysis with SQL covers three questions, each with a short report:
+Each question has a short report:
 
 - [How long do payment blocks delay payment?](reports/01_payment_block.md)
 - [Where do price and quantity changes occur, and do changed orders take longer?](reports/02_order_changes.md)
 - [Why does it sometimes take long to record the invoice?](reports/03_invoice_entry.md)
+- [Which steps do the orders really take?](reports/04_process_map.md)
 
-[The recommendations](reports/05_recommendations.md) say what I would do first: warn when a payment block is about to
-become late. On past data this would have meant checking about 33 orders per week.
+![Process map from purchase order to payment](reports/process_map.svg)
 
-[An LLM read 130 synthetic invoices](reports/06_invoice_reading.md): every field was right on 109 of them, and six had a wrong
-quantity or bank account.
+The longest wait comes after the invoice is recorded. [The recommendations](reports/05_recommendations.md) say what I would do
+first: warn when a payment block is about to become late.
 
-[The rules](docs/check_rules.md) then approved 65 of them, rejected 15 and sent 50 to a person. [They stopped
-all 60 planted errors](reports/07_invoice_check.md) and, because of reading mistakes, 5 of the 70 invoices that were fine. I knew
-the errors when I wrote the rules, so this shows that the check works as designed, not how it would do in a real company.
+## The invoice check
 
-[Process mining on the check itself](reports/08_check_process.md) shows that 80 invoices needed no person. Of the 50 that
-did, 15 were fine to pay, and the report names two changes that might avoid those 15 reviews.
+An LLM reads the invoice, fixed rules compare it with the order, and a person decides the unclear cases. The LLM never
+approves or rejects anything.
 
 ![The way of an invoice through the check](reports/check_process_map.svg)
 
-## Run the analysis
+- [The LLM](reports/06_invoice_reading.md) read every field correctly on 109 of 130 invoices. Six had a wrong quantity or bank
+  account, and the rules noticed all six.
+- [The rules](docs/check_rules.md) approved 65 invoices, rejected 15 and sent 50 to a person. A company can change the limits
+  in a [settings file](settings/default.toml).
+- [All 60 planted errors were stopped](reports/07_invoice_check.md). I knew the errors when I wrote the rules, so this shows
+  that the check works as designed, not how it would do in a real company.
+- [Process mining on the check itself](reports/08_check_process.md) shows where a person is needed, and names two changes that
+  might avoid 15 of the 50 reviews.
 
-Download the event log as described in [data/README.md](data/README.md). With PostgreSQL running (I use version 18):
+Why this and not the warning, which is my first recommendation? I wanted to join two ideas in one project, process mining
+and an AI-assisted invoice check. The check can also be built and tested with synthetic invoices, without access to a
+company. A warning would have to prove its use in daily work.
 
-```bash
-python3 src/xes_to_csv.py
-createdb p2p
-psql -d p2p -f sql/00_load.sql -f sql/01_invoice_items.sql -f sql/02_payment_block.sql \
-  -f sql/03_order_changes.sql -f sql/04_invoice_entry.sql -f sql/05_excluded_items.sql \
-  -f sql/06_process_paths.sql -f sql/08_block_alert.sql
-```
+## Data
 
-The dashboard reads two CSV files. `mkdir -p data/dashboard && psql -d p2p -f sql/07_dashboard.sql` writes them.
+The event log is the [BPI Challenge 2019](https://doi.org/10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1) by Boudewijn van
+Dongen (CC BY 4.0): anonymized purchase orders from a coatings and paints company in the Netherlands. It has no invoice
+documents, so [the invoices are synthetic](docs/invoice_design.md), made from selected orders, some with errors I added on
+purpose.
 
-The synthetic invoices take two commands:
+## Run it
 
-```bash
-mkdir -p data/invoices && psql -d p2p -f sql/09_invoice_orders.sql
-uv run --no-project --with reportlab==4.4.4 python src/make_invoices.py
-```
+[docs/run.md](docs/run.md) has all commands. The data is not in this repository; [data/README.md](data/README.md) explains the
+download.
 
-`python3 src/read_invoices.py` lets an LLM read them. It needs Poppler and Codex, signed in with a ChatGPT account.
-`python3 src/measure_reading.py` compares the results with the answers. `python3 src/check_invoices.py` checks what was read
-against the orders. [docs/invoice_process.md](docs/invoice_process.md) explains how to run the same check as a process in
-Camunda, where a person decides about the unclear invoices. After that, `python3 src/measure_check.py` compares the
-decisions with the planted errors, and [reports/08_check_process.md](reports/08_check_process.md) has the commands for the
-process map.
+| Folder | Content |
+|---|---|
+| `sql` | Loading, analysis and the data behind the dashboard |
+| `src` | Python programs |
+| `reports` | Results |
+| `docs` | Design, rules and instructions |
+| `camunda` | BPMN process and form |
+| `settings` | Limits of the invoice check |
+| `tests` | Tests of the rules and the invoice register |
 
-The process map is drawn with `uv run --no-project --with pm4py python src/process_map.py`.
+## License
 
-The question reports also give a command that runs the same queries in DuckDB, without a database server. Both give the same
-results.
-
-## Who decides
-
-The LLM only reads the invoices. Code approves or rejects them, and a person handles the unclear cases.
-[docs/check_rules.md](docs/check_rules.md) lists the rules.
+The code is under the [MIT License](LICENSE).
