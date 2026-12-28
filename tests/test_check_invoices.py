@@ -2,12 +2,19 @@
 
 import copy
 import sys
+import tempfile
 import unittest
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from check_invoices import APPROVE, REJECT, REVIEW, Company, check, register
+from check_invoices import APPROVE, REJECT, REVIEW, Company, Settings, check, load_settings, register
+
+# The values behind the numbers in the reports. test_default_file notices if the file no longer has them.
+SETTINGS = Settings("EUR", Decimal("0.21"), Decimal("0.01"), Decimal("0.02"), Decimal("0.8"), frozenset({"wrong_total", "exact_duplicate"}))
+
+DEFAULT = Path(__file__).parent.parent / "settings" / "default.toml"
 
 IBAN, OTHER_IBAN = "NL53TEST7825761051", "NL07TEST4399300511"
 
@@ -59,13 +66,13 @@ def with_line(number, quantity, price):
 
 
 class Rules(unittest.TestCase):
-    def expect(self, fields, decision, *rules, earlier=()):
-        result = check(fields, COMPANY, earlier)
+    def expect(self, fields, decision, *rules, earlier=(), settings=SETTINGS):
+        result = check(fields, COMPANY, earlier, settings)
         self.assertEqual((result.decision, sorted(rule for rule, _ in result.reasons)), (decision, sorted(rules)))
         return result
 
     def earlier(self, fields):
-        return [register("first.pdf", fields, check(fields, COMPANY, []))]
+        return [register("first.pdf", fields, check(fields, COMPANY, [], SETTINGS))]
 
     def test_correct_invoice(self):
         self.expect(invoice(), APPROVE)
@@ -147,12 +154,32 @@ class Rules(unittest.TestCase):
 
     def test_empty_invoice(self):
         nothing = {name: None for name in CORRECT} | {"lines": []}
-        self.assertEqual(check(nothing, COMPANY, []).decision, REVIEW)
+        self.assertEqual(check(nothing, COMPANY, [], SETTINGS).decision, REVIEW)
 
     def test_unreadable_amount(self):
         fields = invoice(net="NaN")
         fields["lines"][0]["amount"] = "1.234,50"
         self.expect(fields, REVIEW, "line_amount", "missing_field")
+
+    def test_other_price_limit(self):
+        strict, loose = (replace(SETTINGS, price_limit=Decimal(limit)) for limit in ("0.01", "0.05"))
+        self.expect(with_line(1, 4, "20.40"), REVIEW, "price", settings=strict)
+        self.expect(with_line(1, 4, "20.41"), APPROVE, settings=loose)
+
+    def test_other_rejecting_rules(self):
+        settings = replace(SETTINGS, rejecting_rules=frozenset({"quantity"}))
+        self.expect(with_line(0, 11, "2.00"), REJECT, "quantity", settings=settings)
+        self.expect(invoice(net="110.00", vat="23.10", gross="133.10"), REVIEW, "wrong_total", settings=settings)
+
+    def test_default_file(self):
+        self.assertEqual(load_settings(DEFAULT), SETTINGS)
+
+    def test_misspelled_setting_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "settings.toml"
+            path.write_text(DEFAULT.read_text().replace("price_limit", "price_limt"))
+            with self.assertRaises(TypeError):
+                load_settings(path)
 
 
 if __name__ == "__main__":

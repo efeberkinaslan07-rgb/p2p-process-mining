@@ -1,0 +1,13 @@
+# The conditions under which the check stops an invoice. A company changes this file, not the code.
+# docs/check_rules.md explains every rule.
+
+currency = "EUR"
+vat_rate = 0.21
+vat_rounding = 0.01       # VAT may differ by this amount
+
+price_limit = 0.02        # a unit price may differ from the order by up to 2%
+name_similarity = 0.8     # how similar a vendor name must be to the stored one, from 0 to 1
+
+# These rules reject an invoice if no other rule found anything. All other rules send it to a person.
+# No rule can be set to approve.
+rejecting_rules = ["wrong_total", "exact_duplicate"]

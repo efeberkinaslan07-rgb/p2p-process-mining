@@ -6,6 +6,7 @@ prints the tables for reports/07_invoice_check.md. Run from the project root: py
 
 import json
 from collections import Counter, defaultdict
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -66,11 +67,11 @@ def overcharge(invoice):
 def decisions_with_limit(limit):
     """Run the rules again with another price limit."""
     company = check_invoices.load_company()
-    check_invoices.PRICE_LIMIT = limit
+    settings = replace(check_invoices.load_settings(), price_limit=limit)
     earlier, decisions = [], {}
     for pdf in sorted(check_invoices.PDFS.glob("invoice_*.pdf")):
         fields = check_invoices.load_fields(pdf, MODEL)
-        result = check_invoices.check(fields, company, earlier)
+        result = check_invoices.check(fields, company, earlier, settings)
         if result.decision != check_invoices.REJECT:
             earlier.append(check_invoices.register(pdf.name, fields, result))
         decisions[pdf.name] = result.decision

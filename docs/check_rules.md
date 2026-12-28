@@ -30,9 +30,26 @@ decision that is not an approval comes with its reasons.
 | `number_used` | The vendor has used this invoice number before, but order or amount differ | review |
 | `order_invoiced` | The order was already invoiced under another number | review |
 
+## Settings
+
+Companies differ in what they accept, so the limits are in a file and not in the code:
+[settings/default.toml](../settings/default.toml). It has the currency, the VAT rate, the price limit, how similar a vendor
+name must be, and the list of rules that reject an invoice. The table above shows the default values, and all reports use
+them.
+
+To reject every invoice with a wrong quantity, for example, a company adds `"quantity"` to `rejecting_rules`. A rule that is
+not in the list sends the invoice to a person. The file cannot switch a rule off or make it approve an invoice, so a
+changed bank account always stops an invoice.
+
+The LLM has no say in this. It may misread an invoice, and a vendor should get a reason for a rejection that can be checked.
+
+What the file does not catch yet: a misspelled rule name in the list has no effect, and the reading rules `line_amount` and
+`iban_digits` could be added, although their cause is often the LLM and not the vendor. The decisions do not record which
+settings were used.
+
 ## Why most cases go to a person
 
-A rejected invoice goes back to the vendor, so I reject only when the invoice itself is clearly wrong and nothing else is
+A rejected invoice goes back to the vendor, so the default settings reject only when the invoice itself is clearly wrong and nothing else is
 open. If a review rule finds something too, a person decides. An example: if the LLM skips a line, the total
 looks wrong. The skipped item is then missing too, so the invoice goes to review and the vendor is not blamed for a reading
 mistake.
