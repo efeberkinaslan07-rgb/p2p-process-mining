@@ -11,7 +11,7 @@ with the same process mining method.
 - [x] 1. Load the event log into PostgreSQL, clean it and analyse it with SQL and PM4Py
 - [x] 2. Build a dashboard and write recommendations
 - [x] 3. Generate sample invoices and extract their fields with an LLM
-- [ ] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
+- [x] 4. Check each invoice against its order with fixed rules and send unclear cases to a person (Camunda)
 - [ ] 5. Count how many of the planted errors were caught, and run process mining on the system's own log
 
 ## Data
@@ -44,6 +44,9 @@ become late. On past data this would have meant checking about 33 orders per wee
 
 [An LLM read 130 synthetic invoices](reports/06_invoice_reading.md): every field was right on 109 of them, and six had a wrong
 quantity or bank account.
+
+[The rules](docs/check_rules.md) then approved 65 of them, rejected 15 and sent 50 to a person. Step 5 will show how many of
+these decisions were right.
 
 ## Run the analysis
 

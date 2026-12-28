@@ -21,6 +21,22 @@ company's records, every line next to the order, and the PDF itself. The person 
 comment. The PDF matters because the fields may have been misread: if the table says 5 pieces and the PDF says 5,279, the
 invoice is fine.
 
+## How the person decides
+
+I wrote these criteria down before the 130 invoices went through the process, so that similar cases get the same decision.
+The person compares the PDF with the order.
+
+| Case | Decision |
+|---|---|
+| The order number is missing or wrong, everything else fits the suggested order | Approve |
+| The LLM misread something, and the PDF fits the order | Approve |
+| A unit price differs by more than 2%, or a quantity differs | Reject |
+| The bank account is not the stored one | Reject. In a real company, call the vendor first |
+| The order was already invoiced | Reject |
+
+If two cases apply, one reason to reject is enough. A company could also reject every invoice without an order number.
+That teaches vendors to add it, but it delays the payment of correct invoices.
+
 ## Programs
 
 | File | What it does |
@@ -33,6 +49,19 @@ The register is needed for duplicates, because Camunda does not compare one invo
 only after the previous one was checked, so a copy is never checked before its original.
 
 If a step fails, Camunda tries it three times and then shows an incident in Operate. The invoice waits there and is not lost.
+
+## Result of the run
+
+All 130 invoices went through the process without an incident.
+
+| Decided by | Approved | Rejected |
+|---|---|---|
+| Rules | 65 | 15 |
+| Person | 15 | 35 |
+
+I decided the 50 unclear invoices with the criteria above. This is not an independent test of how well a person works: I
+had planted the errors myself, and I used a comparison of the PDFs with the orders that was prepared for me. A script
+entered 45 of the decisions in two batches, so the times of the review step in Camunda do not show how long a review takes.
 
 ## Set up Camunda
 
