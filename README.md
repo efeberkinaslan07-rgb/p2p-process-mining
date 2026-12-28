@@ -45,8 +45,9 @@ become late. On past data this would have meant checking about 33 orders per wee
 [An LLM read 130 synthetic invoices](reports/06_invoice_reading.md): every field was right on 109 of them, and six had a wrong
 quantity or bank account.
 
-[The rules](docs/check_rules.md) then approved 65 of them, rejected 15 and sent 50 to a person. Step 5 will show how many of
-these decisions were right.
+[The rules](docs/check_rules.md) then approved 65 of them, rejected 15 and sent 50 to a person. [They stopped
+all 60 planted errors](reports/07_invoice_check.md) and, because of reading mistakes, 5 of the 70 invoices that were fine. I knew
+the errors when I wrote the rules, so this shows that the check works as designed, not how it would do in a real company.
 
 ## Run the analysis
 
